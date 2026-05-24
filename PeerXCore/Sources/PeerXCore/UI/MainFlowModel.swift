@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import PassKit
 
 @MainActor
 @Observable
@@ -16,19 +17,64 @@ public final class MainFlowModel {
     }
 
     public var state: State = .idle {
-        didSet { AppLog.flow.info("state → \(String(describing: self.state), privacy: .public)") }
+        didSet {
+            AppLog.flow.info("state → \(String(describing: self.state), privacy: .public)")
+            refreshPassPresence()
+        }
     }
 
     public var isManualRefreshing: Bool = false
     public var refreshError: String?
+    public var isPassInWallet: Bool = false
 
     /// Tokens are issued for ~30 days; refresh fires this long before expiry.
     public var refreshLeadTime: TimeInterval = 5 * 60
 
     private let auth = Authenticator()
     private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var passLibraryObserver: PassLibraryObserverHandle?
 
-    public init() {}
+    public init() {
+        passLibraryObserver = makePassLibraryObserver()
+    }
+
+    private func makePassLibraryObserver() -> PassLibraryObserverHandle {
+        let token = NotificationCenter.default.addObserver(
+            forName: NSNotification.Name(PKPassLibraryNotificationName.PKPassLibraryDidChange.rawValue),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.refreshPassPresence()
+            }
+        }
+        return PassLibraryObserverHandle(token: token)
+    }
+
+    private final class PassLibraryObserverHandle: @unchecked Sendable {
+        let token: NSObjectProtocol
+        init(token: NSObjectProtocol) { self.token = token }
+        deinit { NotificationCenter.default.removeObserver(token) }
+    }
+
+    public func refreshPassPresence() {
+        guard case let .ready(_, passData?) = state else {
+            isPassInWallet = false
+            return
+        }
+        guard PKPassLibrary.isPassLibraryAvailable(),
+              let pass = try? PKPass(data: passData)
+        else {
+            isPassInWallet = false
+            return
+        }
+        let library = PKPassLibrary()
+        isPassInWallet = library.pass(
+            withPassTypeIdentifier: pass.passTypeIdentifier,
+            serialNumber: pass.serialNumber
+        ) != nil
+    }
 
     public func start() async {
         AppLog.flow.info("start()")
@@ -70,6 +116,10 @@ public final class MainFlowModel {
             let passData = buildPass(token: token, jwt: jwt)
 
             state = .ready(token: token, passData: passData)
+            if let data = passData {
+                let replaced = await PassAdder.replaceIfPresent(passData: data)
+                AppLog.flow.info("start: wallet replaced=\(replaced, privacy: .public)")
+            }
             scheduleExpiryRefresh(expiresAt: token.expiresAt)
             await ExpiryNotifier.scheduleWarning(expiresAt: token.expiresAt)
         } catch let e as AuthError {
@@ -189,6 +239,10 @@ public final class MainFlowModel {
             let passData = buildPass(token: token, jwt: jwt)
             if case let .ready(currentToken, _) = state, currentToken.hex == token.hex {
                 state = .ready(token: token, passData: passData)
+                if let data = passData {
+                    let replaced = await PassAdder.replaceIfPresent(passData: data)
+                    AppLog.flow.info("rehydrate: wallet replaced=\(replaced, privacy: .public)")
+                }
             }
         } catch {
             AppLog.flow.error("cache rehydrate JWT failed: \(String(describing: error), privacy: .public)")

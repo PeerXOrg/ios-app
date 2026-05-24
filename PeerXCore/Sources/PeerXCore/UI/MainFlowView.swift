@@ -280,7 +280,7 @@ public struct MainFlowView: View {
 
     private func actionButtons(passData: Data?) -> some View {
         VStack(spacing: Spacing.element) {
-            if let data = passData {
+            if let data = passData, !model.isPassInWallet {
                 AddPassToWalletButton(style: .blackOutline) {
                     AppLog.flow.info("Wallet button tapped passData=\(data.count) B")
                     Task {
@@ -288,6 +288,7 @@ public struct MainFlowView: View {
                         if case .failure(let err) = result, err != .userCancelled {
                             walletError = err.localizedDescription
                         }
+                        model.refreshPassPresence()
                     }
                 }
                 .frame(maxWidth: .infinity)
