@@ -29,6 +29,23 @@
           }
         }
       }
+    },
+    "NSFaceIDUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PeerX uses Face ID to unlock your campus QR code."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PeerX использует Face ID для разблокировки QR-кода кампуса."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

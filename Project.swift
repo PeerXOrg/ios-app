@@ -18,14 +18,17 @@ let projectSettings: SettingsDictionary = [
     "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": "YES",
     "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
     "MARKETING_VERSION": "1.0",
-    "CURRENT_PROJECT_VERSION": "1",
+    "CURRENT_PROJECT_VERSION": "6",
     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
     "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
 ]
 
 let parentInfoPlist: [String: Plist.Value] = [
     "CFBundleLocalizations": .array([.string("en"), .string("ru")]),
+    "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+    "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
     "ITSAppUsesNonExemptEncryption": .boolean(false),
+    "NSFaceIDUsageDescription": "PeerX uses Face ID to unlock your campus QR code.",
     "UIApplicationSupportsIndirectInputEvents": .boolean(true),
     "UILaunchScreen": .dictionary([:]),
     "UIStatusBarStyle": "UIStatusBarStyleDefault",
@@ -61,6 +64,8 @@ let parent = Target.target(
 let clipInfoPlist: [String: Plist.Value] = [
     "CFBundleDisplayName": "PeerX",
     "CFBundleLocalizations": .array([.string("en"), .string("ru")]),
+    "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+    "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
     "UIApplicationSupportsIndirectInputEvents": .boolean(true),
     "UILaunchScreen": .dictionary([:]),
     "UISupportedInterfaceOrientations": .array([.string("UIInterfaceOrientationPortrait")]),

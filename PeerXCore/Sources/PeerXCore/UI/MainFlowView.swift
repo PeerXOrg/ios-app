@@ -8,24 +8,33 @@ public struct MainFlowView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init() {}
+    @State private var isExpanded = false
+    @State private var brightness = BrightnessController()
+
+    private let requiresBiometric: Bool
+
+    public init(requiresBiometric: Bool = false) {
+        self.requiresBiometric = requiresBiometric
+    }
 
     public var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             AmbientBackground()
+                .opacity(isExpanded ? 0 : 1)
             // `.containerRelativeFrame(.horizontal)` is the only modifier
             // that clamps content under iOS 26 when `.frame(maxWidth: .infinity)`
             // is combined with `.glassEffect(_:in:)` / `.background(_:in:)`.
             contentBody
                 .containerRelativeFrame(.horizontal) { length, _ in
-                    max(0, length - Spacing.edge * 2)
+                    isExpanded ? length : max(0, length - Spacing.edge * 2)
                 }
                 .animation(
                     reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.88),
                     value: stateKind
                 )
         }
+        .statusBarHidden(isExpanded)
         .preferredColorScheme(.dark)
         .task { await model.start() }
         .onChange(of: scenePhase) { _, newPhase in
@@ -33,8 +42,14 @@ public struct MainFlowView: View {
             case .active:
                 Task { await model.silentRefresh() }
                 model.resumeAutoRefresh()
-            case .background, .inactive:
+            case .inactive:
                 model.cancelAutoRefresh()
+            case .background:
+                model.cancelAutoRefresh()
+                if isExpanded {
+                    isExpanded = false
+                    brightness.restore()
+                }
             @unknown default:
                 break
             }
@@ -112,8 +127,14 @@ public struct MainFlowView: View {
             statusView(systemImage: "wallet.pass", title: Text("Preparing your pass…", bundle: .module))
                 .transition(.softFade)
         case .ready(let token, let passData):
-            readyView(token: token, passData: passData)
-                .transition(.softFade)
+            Group {
+                if requiresBiometric {
+                    BiometricGate { readyView(token: token, passData: passData) }
+                } else {
+                    readyView(token: token, passData: passData)
+                }
+            }
+            .transition(.softFade)
         case .failed(let message):
             failedView(message: message)
                 .transition(.softFade)
@@ -192,23 +213,30 @@ public struct MainFlowView: View {
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.55))
             }
+            .opacity(isExpanded ? 0 : 1)
+            .allowsHitTesting(!isExpanded)
 
             qrCard(message: token.hex)
 
             Text(expiryText(token.expiresAt))
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.5))
+                .opacity(isExpanded ? 0 : 1)
+                .allowsHitTesting(!isExpanded)
 
             actionButtons(passData: passData)
+                .opacity(isExpanded ? 0 : 1)
+                .allowsHitTesting(!isExpanded)
 
             secondaryActions(passData: passData)
+                .opacity(isExpanded ? 0 : 1)
+                .allowsHitTesting(!isExpanded)
         }
         .frame(maxWidth: .infinity)
     }
 
-    private func qrCard(message: String) -> some View {
+    private func qrCardChrome(message: String) -> some View {
         QRCodeView(message: message)
-            .frame(maxWidth: 280, maxHeight: 280)
             .padding(Spacing.group)
             .background(.white, in: .rect(cornerRadius: Radius.card))
             .overlay(
@@ -216,9 +244,38 @@ public struct MainFlowView: View {
                     .strokeBorder(.white.opacity(0.15), lineWidth: 1)
             )
             .shadow(color: .white.opacity(0.05), radius: 24, y: 8)
+    }
+
+    private func qrCard(message: String) -> some View {
+        qrCardChrome(message: message)
+            .frame(
+                maxWidth: isExpanded ? .infinity : 280,
+                maxHeight: isExpanded ? .infinity : 280
+            )
             .background {
                 BreathingHalo()
+                    .opacity(isExpanded ? 0 : 1)
             }
+            .contentShape(.rect(cornerRadius: Radius.card))
+            .onTapGesture { toggleExpanded() }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(
+                Text(isExpanded ? "Tap to collapse" : "Tap to enlarge", bundle: .module)
+            )
+    }
+
+    private func toggleExpanded() {
+        if isExpanded {
+            withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.45)) {
+                isExpanded = false
+            }
+            brightness.restore()
+        } else {
+            brightness.boost()
+            withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.45)) {
+                isExpanded = true
+            }
+        }
     }
 
     private func actionButtons(passData: Data?) -> some View {

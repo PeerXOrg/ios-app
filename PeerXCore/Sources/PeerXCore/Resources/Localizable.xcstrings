@@ -38,6 +38,23 @@
         }
       }
     },
+    "Authenticate to view your QR" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authenticate to view your QR"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подтвердите личность, чтобы увидеть QR"
+          }
+        }
+      }
+    },
     "Cancelled" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -599,6 +616,40 @@
         }
       }
     },
+    "Tap to collapse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to collapse"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите, чтобы свернуть"
+          }
+        }
+      }
+    },
+    "Tap to enlarge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to enlarge"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите, чтобы увеличить"
+          }
+        }
+      }
+    },
     "The pass template (pass-base.json) couldn't be found." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -663,6 +714,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Непредвиденная ошибка: %@"
+          }
+        }
+      }
+    },
+    "Unlock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разблокировать"
+          }
+        }
+      }
+    },
+    "Unlock PeerX to show your QR code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock PeerX to show your QR code."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разблокируйте PeerX, чтобы показать ваш QR-код."
           }
         }
       }

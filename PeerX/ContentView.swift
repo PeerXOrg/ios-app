@@ -3,7 +3,7 @@ import PeerXCore
 
 struct ContentView: View {
     var body: some View {
-        MainFlowView()
+        MainFlowView(requiresBiometric: true)
     }
 }
 
