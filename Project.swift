@@ -3,7 +3,7 @@ import ProjectDescription
 let teamID = "MYKD6MLV98"
 let parentBundleID = "me.nickaroot.peerx"
 let clipBundleID = "me.nickaroot.peerx.Clip"
-let deploymentTargets: DeploymentTargets = .iOS("26.4")
+let deploymentTargets: DeploymentTargets = .iOS("17.0")
 let destinations: Destinations = [.iPhone]
 
 let projectSettings: SettingsDictionary = [

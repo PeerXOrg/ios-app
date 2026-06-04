@@ -1,9 +1,10 @@
 "21 School Campus Pass" = "21 School Campus Pass";
 
-"Campus" = "Campus";
-"21 School — Vyatskaya 27/42" = "21 School — Vyatskaya 27/42";
+"Network" = "Network";
+"21 School" = "21 School";
 
-"Valid until" = "Valid until";
+"Campus" = "Campus";
+"Vyatskaya 27/42" = "Vyatskaya 27/42";
 
 "Refresh" = "Refresh";
 "PeerX renews this code automatically before it expires. To refresh manually, open PeerX or tap the app icon on this pass." = "PeerX renews this code automatically before it expires. To refresh manually, open PeerX or tap the app icon on this pass.";

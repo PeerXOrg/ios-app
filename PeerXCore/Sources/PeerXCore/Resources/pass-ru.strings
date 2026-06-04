@@ -1,9 +1,10 @@
 "21 School Campus Pass" = "Школа 21 — пропуск";
 
-"Campus" = "Кампус";
-"21 School — Vyatskaya 27/42" = "Школа 21 — Вятская 27с42";
+"Network" = "Сеть";
+"21 School" = "Школа 21";
 
-"Valid until" = "Действует до";
+"Campus" = "Кампус";
+"Vyatskaya 27/42" = "Вятская 27с42";
 
 "Refresh" = "Обновление";
 "PeerX renews this code automatically before it expires. To refresh manually, open PeerX or tap the app icon on this pass." = "PeerX обновляет код автоматически до истечения срока. Чтобы обновить вручную — откройте PeerX или нажмите на иконку приложения на этом пропуске.";

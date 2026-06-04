@@ -497,19 +497,19 @@
         }
       }
     },
-    "Share .pkpass" : {
+    "Share Pass" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share .pkpass"
+            "value" : "Share Pass"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поделиться .pkpass"
+            "value" : "Поделиться пропуском"
           }
         }
       }
@@ -543,7 +543,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Войти в Applicant Школы 21"
+            "value" : "Войти в School 21 Applicant"
           }
         }
       }

@@ -158,6 +158,6 @@ public struct LoginSheet: View {
         }
         .padding(.horizontal, Spacing.group)
         .frame(height: ControlSize.height)
-        .glassEffect(.regular, in: .rect(cornerRadius: Radius.field))
+        .liquidGlass(cornerRadius: Radius.field)
     }
 }

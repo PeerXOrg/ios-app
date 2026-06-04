@@ -5,7 +5,7 @@ let package = Package(
     name: "PeerXCore",
     defaultLocalization: "en",
     platforms: [
-        .iOS(.v26),
+        .iOS(.v17),
     ],
     products: [
         .library(name: "PeerXCore", targets: ["PeerXCore"]),
@@ -31,6 +31,7 @@ let package = Package(
             ],
             resources: [
                 .process("Resources"),
+                .process("UI/Glass/Shaders"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),

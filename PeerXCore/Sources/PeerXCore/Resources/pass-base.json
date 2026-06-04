@@ -6,9 +6,9 @@
   "serialNumber": "REPLACE_WITH_USER_SUB",
   "description": "21 School Campus Pass",
   "logoText": "PeerX",
-  "foregroundColor": "rgb(255, 255, 255)",
-  "backgroundColor": "rgb(0, 0, 0)",
-  "labelColor": "rgb(180, 180, 180)",
+  "foregroundColor": "rgb(0, 0, 0)",
+  "backgroundColor": "rgb(255, 255, 255)",
+  "labelColor": "rgb(0, 0, 0)",
   "expirationDate": "REPLACE_WITH_EXPIRATION_DATE",
   "associatedStoreIdentifiers": [REPLACE_WITH_ADAM_ID],
   "appLaunchURL": "https://peerx.org/wallet-refresh",
@@ -23,18 +23,16 @@
   "generic": {
     "primaryFields": [
       {
-        "key": "campus",
-        "label": "Campus",
-        "value": "21 School — Vyatskaya 27/42"
+        "key": "network",
+        "label": "Network",
+        "value": "21 School"
       }
     ],
     "auxiliaryFields": [
       {
-        "key": "expires",
-        "label": "Valid until",
-        "value": "REPLACE_WITH_EXPIRES_AT",
-        "dateStyle": "PKDateStyleShort",
-        "timeStyle": "PKDateStyleShort"
+        "key": "campus",
+        "label": "Campus",
+        "value": "Vyatskaya 27/42"
       }
     ],
     "backFields": [
@@ -58,7 +56,7 @@
     ]
   },
   "locations": [
-    { "latitude": 55.79635, "longitude": 37.58438, "relevantText": "21 School — Vyatskaya 27/42" }
+    { "latitude": 55.79635, "longitude": 37.58438, "relevantText": "21 School" }
   ],
   "maxDistance": 250
 }

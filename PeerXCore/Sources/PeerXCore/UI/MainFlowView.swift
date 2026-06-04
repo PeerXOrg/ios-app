@@ -9,6 +9,7 @@ public struct MainFlowView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var isExpanded = false
+    @State private var biometricUnlocked = false
     @State private var brightness = BrightnessController()
 
     private let requiresBiometric: Bool
@@ -22,9 +23,10 @@ public struct MainFlowView: View {
             Color.black.ignoresSafeArea()
             AmbientBackground()
                 .opacity(isExpanded ? 0 : 1)
-            // `.containerRelativeFrame(.horizontal)` is the only modifier
-            // that clamps content under iOS 26 when `.frame(maxWidth: .infinity)`
-            // is combined with `.glassEffect(_:in:)` / `.background(_:in:)`.
+            // iOS 26 native `.glassEffect(_:in:)` ignores parent `.padding(.horizontal)`
+            // when a descendant uses `.frame(maxWidth: .infinity)`. Imposing an explicit
+            // width via `containerRelativeFrame` is the only modifier the glass capsule
+            // honours; same workaround applies to the Metal backport for consistency.
             contentBody
                 .containerRelativeFrame(.horizontal) { length, _ in
                     isExpanded ? length : max(0, length - Spacing.edge * 2)
@@ -34,9 +36,24 @@ public struct MainFlowView: View {
                     value: stateKind
                 )
         }
+        .overlay(alignment: .top) {
+            // Mirror `contentBody`'s containerRelativeFrame so the bar's edges align
+            // with the main column — plain padding gets ignored by glass-effect
+            // overlays the same way it does on the buttons.
+            topBar
+                .containerRelativeFrame(.horizontal) { length, _ in
+                    max(0, length - Spacing.edge * 2)
+                }
+                .padding(.top, Spacing.tight)
+                .opacity(isExpanded ? 0 : 1)
+                .allowsHitTesting(!isExpanded)
+        }
         .statusBarHidden(isExpanded)
         .preferredColorScheme(.dark)
-        .task { await model.start() }
+        .task {
+            brightness.recoverIfNeeded()
+            await model.start()
+        }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:
@@ -48,7 +65,7 @@ public struct MainFlowView: View {
                 model.cancelAutoRefresh()
                 if isExpanded {
                     isExpanded = false
-                    brightness.restore()
+                    brightness.restore(duration: 0)
                 }
             @unknown default:
                 break
@@ -129,7 +146,9 @@ public struct MainFlowView: View {
         case .ready(let token, let passData):
             Group {
                 if requiresBiometric {
-                    BiometricGate { readyView(token: token, passData: passData) }
+                    BiometricGate(unlocked: $biometricUnlocked) {
+                        readyView(token: token, passData: passData)
+                    }
                 } else {
                     readyView(token: token, passData: passData)
                 }
@@ -188,7 +207,7 @@ public struct MainFlowView: View {
                         .font(.body.weight(.medium))
                         .foregroundStyle(.white)
                 }
-                .glassEffect(.regular, in: .rect(cornerRadius: Radius.button))
+                .liquidGlass(cornerRadius: Radius.button)
             }
             .padding(.top, Spacing.tight)
         }
@@ -227,10 +246,6 @@ public struct MainFlowView: View {
             actionButtons(passData: passData)
                 .opacity(isExpanded ? 0 : 1)
                 .allowsHitTesting(!isExpanded)
-
-            secondaryActions(passData: passData)
-                .opacity(isExpanded ? 0 : 1)
-                .allowsHitTesting(!isExpanded)
         }
         .frame(maxWidth: .infinity)
     }
@@ -265,89 +280,103 @@ public struct MainFlowView: View {
     }
 
     private func toggleExpanded() {
+        let duration: TimeInterval = reduceMotion ? 0.2 : 0.45
+        let curve: Animation = reduceMotion
+            ? .easeInOut(duration: duration)
+            : .smooth(duration: duration)
         if isExpanded {
-            withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.45)) {
-                isExpanded = false
-            }
-            brightness.restore()
+            withAnimation(curve) { isExpanded = false }
+            brightness.restore(duration: duration)
         } else {
-            brightness.boost()
-            withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.45)) {
-                isExpanded = true
-            }
+            brightness.boost(duration: duration)
+            withAnimation(curve) { isExpanded = true }
         }
     }
 
+    @ViewBuilder
     private func actionButtons(passData: Data?) -> some View {
-        VStack(spacing: Spacing.element) {
-            if let data = passData, !model.isPassInWallet {
-                AddPassToWalletButton(style: .blackOutline) {
-                    AppLog.flow.info("Wallet button tapped passData=\(data.count) B")
-                    Task {
-                        let result = await PassAdder.add(passData: data)
-                        if case .failure(let err) = result, err != .userCancelled {
-                            walletError = err.localizedDescription
-                        }
-                        model.refreshPassPresence()
+        if let data = passData, !model.isPassInWallet {
+            AddPassToWalletButton(style: .blackOutline) {
+                AppLog.flow.info("Wallet button tapped passData=\(data.count) B")
+                Task {
+                    let result = await PassAdder.add(passData: data)
+                    if case .failure(let err) = result, err != .userCancelled {
+                        walletError = err.localizedDescription
                     }
+                    model.refreshPassPresence()
                 }
-                .frame(maxWidth: .infinity)
-                .frame(height: ControlSize.height)
             }
-
-            Button {
-                Task { await model.manualRefresh() }
-            } label: {
-                Group {
-                    if model.isManualRefreshing {
-                        ProgressView()
-                            .controlSize(.small)
-                            .tint(.white)
-                    } else {
-                        Label {
-                            Text("Refresh", bundle: .module)
-                        } icon: {
-                            Image(systemName: "arrow.clockwise")
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: ControlSize.height)
-                .font(.body.weight(.medium))
-                .foregroundStyle(.white)
-            }
-            .glassEffect(.regular, in: .rect(cornerRadius: Radius.button))
-            .disabled(model.isManualRefreshing)
+            .frame(maxWidth: .infinity)
+            .frame(height: ControlSize.height)
         }
     }
 
-    private func secondaryActions(passData: Data?) -> some View {
-        VStack(spacing: Spacing.tight) {
+    @ViewBuilder
+    private var topBar: some View {
+        if case .ready(_, let passData) = model.state,
+           !requiresBiometric || biometricUnlocked {
+            HStack(spacing: 0) {
+                refreshButton
+                Spacer(minLength: 0)
+                overflowMenu(passData: passData)
+            }
+        }
+    }
+
+    private var refreshButton: some View {
+        Button {
+            Task { await model.manualRefresh() }
+        } label: {
+            Group {
+                if model.isManualRefreshing {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(.white)
+                } else {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(.circle)
+        }
+        .liquidGlass(cornerRadius: 22)
+        .disabled(model.isManualRefreshing)
+        .accessibilityLabel(Text("Refresh", bundle: .module))
+    }
+
+    private func overflowMenu(passData: Data?) -> some View {
+        Menu {
             if let data = passData {
                 Button {
                     sharePassURL = writePassToTemp(data)
                 } label: {
                     Label {
-                        Text("Share .pkpass", bundle: .module)
+                        Text("Share Pass", bundle: .module)
                     } icon: {
                         Image(systemName: "square.and.arrow.up")
                     }
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.55))
                 }
-                .buttonStyle(.plain)
             }
-
-            Button {
+            Button(role: .destructive) {
+                biometricUnlocked = false
                 Task { await model.signOut() }
             } label: {
-                Text("Sign Out", bundle: .module)
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.4))
+                Label {
+                    Text("Sign Out", bundle: .module)
+                } icon: {
+                    Image(systemName: "rectangle.portrait.and.arrow.right")
+                }
             }
-            .buttonStyle(.plain)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .contentShape(.circle)
         }
-        .padding(.top, Spacing.tight)
+        .liquidGlass(cornerRadius: 22)
     }
 
     private func expiryText(_ date: Date) -> String {

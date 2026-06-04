@@ -2,9 +2,9 @@ import SwiftUI
 import LocalAuthentication
 
 struct BiometricGate<Content: View>: View {
+    @Binding var unlocked: Bool
     @ViewBuilder var content: () -> Content
 
-    @State private var unlocked = false
     @State private var prompting = false
     @Environment(\.scenePhase) private var scenePhase
 
