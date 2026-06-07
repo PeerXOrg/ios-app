@@ -12,14 +12,14 @@ concurrency:
 permissions:
   contents: write
 
-env:
-  BUILD_NUMBER: ${{ 1000 + github.run_number }}
-
 jobs:
   deploy:
     name: Build & TestFlight
     runs-on: macos-15
     steps:
+      - name: Compute build number
+        run: echo "BUILD_NUMBER=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@v4
 
