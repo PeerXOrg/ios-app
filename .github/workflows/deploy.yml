@@ -51,25 +51,20 @@ jobs:
           printf '%s' "$ASC_API_KEY_P8" | base64 -d > "$keydir/AuthKey_$ASC_KEY_ID.p8"
           echo "key_path=$keydir/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_OUTPUT"
 
-      - name: Import distribution certificate
+      - name: Resolve marketing version
         env:
-          DIST_CERT_P12: ${{ secrets.DIST_CERT_P12 }}
-          DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          BUNDLE_ID: me.nickaroot.peerx
         run: |
-          if [ -z "$DIST_CERT_P12" ]; then
-            echo "::notice::DIST_CERT_P12 not set — relying on Xcode cloud-managed certificate."
-            exit 0
-          fi
-          kc="$RUNNER_TEMP/signing.keychain-db"; pw="$(uuidgen)"
-          security create-keychain -p "$pw" "$kc"
-          security set-keychain-settings -lut 21600 "$kc"
-          security unlock-keychain -p "$pw" "$kc"
-          printf '%s' "$DIST_CERT_P12" | base64 -d > "$RUNNER_TEMP/dist.p12"
-          security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$DIST_CERT_PASSWORD" \
-            -T /usr/bin/codesign -T /usr/bin/xcodebuild
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$pw" "$kc"
-          security list-keychains -d user -s "$kc" $(security list-keychains -d user | sed 's/[" ]//g')
-          rm -f "$RUNNER_TEMP/dist.p12"
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
+          ver="$("$RUNNER_TEMP/venv/bin/python" .github/scripts/asc_version.py)"
+          [ -n "$ver" ] || { echo "empty version"; exit 1; }
+          echo "MARKETING_VERSION=$ver" >> "$GITHUB_ENV"
+          echo "Resolved marketing version: $ver"
 
       - name: Generate Xcode project
         run: |
@@ -86,7 +81,7 @@ jobs:
             -authenticationKeyPath "${{ steps.asc.outputs.key_path }}" \
             -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
             -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
-            CURRENT_PROJECT_VERSION=$BUILD_NUMBER CODE_SIGN_STYLE=Automatic
+            MARKETING_VERSION=$MARKETING_VERSION CURRENT_PROJECT_VERSION=$BUILD_NUMBER CODE_SIGN_STYLE=Automatic
 
       - name: Export IPA
         run: |
@@ -146,4 +141,3 @@ jobs:
           rm -f PeerXCore/Sources/PeerXCore/Resources/certs/pass.pem \
                 PeerXCore/Sources/PeerXCore/Resources/certs/pass.key \
                 "$HOME/.appstoreconnect/private_keys"/AuthKey_*.p8
-          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true

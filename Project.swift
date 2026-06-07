@@ -1,3 +1,4 @@
+import Foundation
 import ProjectDescription
 
 let teamID = "MYKD6MLV98"
@@ -5,6 +6,7 @@ let parentBundleID = "me.nickaroot.peerx"
 let clipBundleID = "me.nickaroot.peerx.Clip"
 let deploymentTargets: DeploymentTargets = .iOS("17.0")
 let destinations: Destinations = [.iPhone]
+let marketingVersion = ProcessInfo.processInfo.environment["MARKETING_VERSION"] ?? "1.1"
 
 let projectSettings: SettingsDictionary = [
     "DEVELOPMENT_TEAM": .string(teamID),
@@ -17,7 +19,7 @@ let projectSettings: SettingsDictionary = [
     "LOCALIZATION_PREFERS_STRING_CATALOGS": "YES",
     "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": "YES",
     "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
-    "MARKETING_VERSION": "1.1",
+    "MARKETING_VERSION": .string(marketingVersion),
     "CURRENT_PROJECT_VERSION": "7",
     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
     "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
