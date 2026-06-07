@@ -1,0 +1,149 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  BUILD_NUMBER: ${{ 1000 + github.run_number }}
+
+jobs:
+  deploy:
+    name: Build & TestFlight
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26'
+
+      - name: Set up mise (tuist)
+        uses: jdx/mise-action@v2
+
+      - name: Inject pass-signing certs
+        env:
+          PASS_CERT_PEM: ${{ secrets.PASS_CERT_PEM }}
+          PASS_CERT_KEY: ${{ secrets.PASS_CERT_KEY }}
+        run: |
+          dir=PeerXCore/Sources/PeerXCore/Resources/certs
+          printf '%s' "$PASS_CERT_PEM" | base64 -d > "$dir/pass.pem"
+          printf '%s' "$PASS_CERT_KEY" | base64 -d > "$dir/pass.key"
+
+      - name: Set up App Store Connect API key
+        id: asc
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          keydir="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$keydir"
+          printf '%s' "$ASC_API_KEY_P8" | base64 -d > "$keydir/AuthKey_$ASC_KEY_ID.p8"
+          echo "key_path=$keydir/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_OUTPUT"
+
+      - name: Import distribution certificate
+        env:
+          DIST_CERT_P12: ${{ secrets.DIST_CERT_P12 }}
+          DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
+        run: |
+          if [ -z "$DIST_CERT_P12" ]; then
+            echo "::notice::DIST_CERT_P12 not set — relying on Xcode cloud-managed certificate."
+            exit 0
+          fi
+          kc="$RUNNER_TEMP/signing.keychain-db"; pw="$(uuidgen)"
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          printf '%s' "$DIST_CERT_P12" | base64 -d > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$DIST_CERT_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/xcodebuild
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$pw" "$kc"
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | sed 's/[" ]//g')
+          rm -f "$RUNNER_TEMP/dist.p12"
+
+      - name: Generate Xcode project
+        run: |
+          tuist install
+          tuist generate --no-open
+
+      - name: Archive
+        run: |
+          xcodebuild archive \
+            -workspace PeerX.xcworkspace -scheme PeerX \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/PeerX.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "${{ steps.asc.outputs.key_path }}" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
+            CURRENT_PROJECT_VERSION=$BUILD_NUMBER CODE_SIGN_STYLE=Automatic
+
+      - name: Export IPA
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>teamID</key><string>MYKD6MLV98</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/PeerX.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "${{ steps.asc.outputs.key_path }}" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
+
+      - name: Stage IPA + checksum
+        id: stage
+        run: |
+          src=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          name="PeerX-1.1.$BUILD_NUMBER.ipa"
+          cp "$src" "$RUNNER_TEMP/$name"
+          ( cd "$RUNNER_TEMP" && shasum -a 256 "$name" > "$name.sha256" )
+          echo "ipa=$RUNNER_TEMP/$name" >> "$GITHUB_OUTPUT"
+          echo "sha=$RUNNER_TEMP/$name.sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to TestFlight
+        run: |
+          xcrun altool --upload-app -f "${{ steps.stage.outputs.ipa }}" --type ios \
+            --apiKey "${{ secrets.ASC_KEY_ID }}" --apiIssuer "${{ secrets.ASC_ISSUER_ID }}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ env.BUILD_NUMBER }}
+          name: Build ${{ env.BUILD_NUMBER }}
+          body: |
+            Commit ${{ github.sha }}
+
+            ${{ github.event.head_commit.message }}
+          files: |
+            ${{ steps.stage.outputs.ipa }}
+            ${{ steps.stage.outputs.sha }}
+          fail_on_unmatched_files: true
+
+      - name: Clean up signing material
+        if: always()
+        run: |
+          rm -f PeerXCore/Sources/PeerXCore/Resources/certs/pass.pem \
+                PeerXCore/Sources/PeerXCore/Resources/certs/pass.key \
+                "$HOME/.appstoreconnect/private_keys"/AuthKey_*.p8
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
