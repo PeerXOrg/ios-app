@@ -41,7 +41,7 @@ ios-app/
 ## Requirements
 
 - iOS 17.0 or later
-- Xcode 26
+- Xcode 27
 - Swift 6
 - [Tuist](https://tuist.dev) and [mise](https://mise.jdx.dev), with tool versions pinned in `mise.toml`
 

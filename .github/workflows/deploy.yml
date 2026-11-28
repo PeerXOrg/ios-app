@@ -15,7 +15,7 @@ permissions:
 jobs:
   deploy:
     name: Build & TestFlight
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - name: Compute build number
         run: echo "BUILD_NUMBER=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
@@ -26,7 +26,7 @@ jobs:
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '26'
+          xcode-version: '27'
 
       - name: Set up mise (tuist)
         uses: jdx/mise-action@v2
