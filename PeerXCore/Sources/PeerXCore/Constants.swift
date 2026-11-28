@@ -5,7 +5,7 @@ public enum Constants {
 
     public static let passTypeIdentifier = "pass.me.nickaroot.peerx"
     public static let teamIdentifier = "MYKD6MLV98"
-    public static let organizationName = "ALEXEY KOMAROV"
+    public static let organizationName = "PeerX"
 
     public static let keychainService = "me.nickaroot.peerx"
     public static let keychainAccessGroup = "$(AppIdentifierPrefix)me.nickaroot.peerx"
